@@ -1,3 +1,39 @@
+
+## What I built in this project
+
+CareOS was a five-person team project. This fork is my copy of it, and this section records exactly what I wrote so the work is attributable.
+
+I built the agent layer: the part that turns a patient's free-text or spoken request into a booked, modified or cancelled appointment, with a human confirmation before anything is written.
+
+**Orchestrator** (`backend/app/ai/orchestrator/`)
+- `orchestrator.py` — `CareOSOrchestrator.process()`: classifies intent, routes to the booking or follow-up handler, merges each turn's extraction into the existing conversation state, and only calls `execute()` after confirmation.
+- `router.py` — `IntentRouter.classify()`: LLM JSON intent classification with a bilingual regex fallback when no API key is configured.
+- `contracts.py` — `OrchestratorState`, `IntentResult`, `IntentType`.
+
+**Booking agent** (`backend/app/ai/booking/`)
+- `agent.py` — the collect → confirm → execute state machine with confirmation gating.
+- `state.py` — the rules for which fields must be collected for book / modify / cancel.
+- `tools.py` — slot generation from clinician schedules and overrides, double-booking validation, book/modify/cancel, and DST-safe local time handling.
+- `normalizer.py` — Arabic and English date and time expressions to UTC, rejecting nonexistent and ambiguous local times.
+- `extractor.py` — LLM extraction into a typed `BookingExtraction` schema with a bilingual keyword fallback.
+
+**Follow-up agent** (`backend/app/ai/followup/`)
+- `agent.py`, `state.py`, `tools.py`, `extractor.py` — create / get / modify / cancel / complete follow-ups, persisted as organisation- and patient-scoped tasks with permission checks and duplicate rejection.
+
+**Voice agent** (separate FastAPI service, `voice-agent/`)
+- `app/api.py` — `/v1/voice/turns`, `/v1/voice/turns/stream` (SSE: meta → thought → answer → audio → done), `/v1/voice/tts`.
+- `app/agent/voice_agent.py` — forwards a turn to the orchestrator, persists the returned state, and renders appointment options and confirmations into spoken text.
+- `app/orchestration/booking_contract.py` — the HTTP contract to the orchestrator, mapping CareOS status strings and 401/403/409/422/503 into safe bilingual messages.
+- `app/live_voice.py` — Gemini Live WebSocket for real-time voice and transcription.
+- `app/agent/multilingual.py` — Egyptian Arabic mirroring and thought/answer separation.
+- `app/audio/tts.py` — speech synthesis with a three-tier provider fallback.
+
+**Tests I wrote**: `backend/tests/test_orchestrator.py`, `test_booking_tools.py`, `test_followup_tools.py`, `test_availability.py`, and in the voice service `test_careos_contract.py`, `test_careos_e2e_integration.py`, `test_orchestrator_http_client.py`, `test_live_voice.py`.
+
+**What I did not build**: the React frontend, the database schema and the deployment. This was a team project and those parts belong to teammates.
+
+
+
 # CareOS — Healthcare Operations, Clinical OCR & Grounded Clinical RAG Platform
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Ezatnasef%2Fcareos-blue?logo=github)](https://github.com/Ezatnasef/careos)
